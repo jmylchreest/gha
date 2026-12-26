@@ -1,0 +1,14 @@
+# Local-only fixture for the reusable workflow.
+pkgname=arch-validation-test-git
+pkgver=1
+pkgrel=1
+pkgdesc='Disposable Arch validation fixture'
+arch=(x86_64 aarch64)
+license=(MIT)
+pkgver() { echo 1; }
+check() { test "$(id -u)" != 0; }
+package() {
+    install -d "$pkgdir/usr/bin"
+    printf '%s\n' '#!/bin/sh' 'test "$1" = "smoke"' > "$pkgdir/usr/bin/arch-validation-test"
+    chmod 755 "$pkgdir/usr/bin/arch-validation-test"
+}
