@@ -81,7 +81,7 @@ gha-aur action defaults to `off`. No Git version helper is required.
 
 ## Generated recipes and GitHub release files
 
-Declare binary packages in contrib/aur/packages.toml alongside custom recipes.
+Pass inline YAML through config to generate binary and Cargo Git packages alongside custom recipes.
 The [generator reference](https://github.com/jmylchreest/gha-aur#generate-binary-packages)
 covers recipe, config, config-file, description and license. Keep packages
 explicit in workflow calls. Only that list is published to AUR.

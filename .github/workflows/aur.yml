@@ -96,7 +96,7 @@ jobs:
                 python -c 'import json,sys,os; r=json.load(sys.stdin); sys.exit(int(r["draft"] or r["prerelease"] or r["tag_name"] != os.environ["TAG"]))'
             fi
           fi
-      - uses: jmylchreest/gha-aur@42fbca0feae50fa1381fa52e6acbbaa1b5684673
+      - uses: jmylchreest/gha-aur@3992aaa811538de9ed42e13a1dcb00ea95d216d8
         with:
           packages: ${{ inputs.packages }} ${{ inputs.extra-recipes }}
           tag: ${{ inputs.tag }}
@@ -156,7 +156,7 @@ jobs:
         with:
           name: aur-ready-${{ inputs.tag || 'git' }}
           path: aur-ready
-      - uses: jmylchreest/gha-aur@42fbca0feae50fa1381fa52e6acbbaa1b5684673
+      - uses: jmylchreest/gha-aur@3992aaa811538de9ed42e13a1dcb00ea95d216d8
         with:
           mode: publish
           packages: ${{ inputs.packages }}
@@ -179,7 +179,7 @@ jobs:
         with:
           name: aur-ready-${{ inputs.tag }}
           path: aur-ready
-      - uses: jmylchreest/gha-aur@42fbca0feae50fa1381fa52e6acbbaa1b5684673
+      - uses: jmylchreest/gha-aur@3992aaa811538de9ed42e13a1dcb00ea95d216d8
         env:
           GH_TOKEN: ${{ github.token }}
         with:
