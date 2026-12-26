@@ -1,0 +1,104 @@
+name: Arch packages
+on:
+  workflow_call:
+    inputs:
+      packages:
+        type: string
+        required: true
+      tag:
+        type: string
+        default: ''
+      publish:
+        type: boolean
+        default: false
+      environment:
+        type: string
+        default: ''
+    secrets:
+      aur_key:
+        required: false
+      author:
+        required: false
+      email:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - run: pacman -Syu --noconfirm git python openssh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.publish && inputs.tag || github.sha }}
+      - name: Validate source and publication context
+        shell: bash
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          if [[ -n $TAG ]]; then
+            [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            git rev-parse --verify "refs/tags/$TAG^{commit}"
+          fi
+          if [[ $PUBLISH == true ]]; then
+            case "$GITHUB_EVENT_NAME" in
+              push|release|workflow_dispatch) ;;
+              *) exit 1 ;;
+            esac
+            if [[ -z $TAG ]]; then
+              [[ $GITHUB_REF == "refs/heads/$DEFAULT_BRANCH" ]]
+              for package in $PACKAGES; do [[ $package == *-git ]]; done
+            else
+              [[ $GITHUB_REF == "refs/tags/$TAG" || ( $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/heads/$DEFAULT_BRANCH" ) ]]
+              [[ $(git rev-parse HEAD) == "$(git rev-parse "refs/tags/$TAG^{commit}")" ]]
+              for package in $PACKAGES; do [[ $package != *-git ]]; done
+              curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
+                python -c 'import json,sys,os; r=json.load(sys.stdin); sys.exit(int(r["draft"] or r["prerelease"] or r["tag_name"] != os.environ["TAG"]))'
+            fi
+          fi
+      - uses: jmylchreest/gha-aur@441e6f351e2a1500e41bab06b583382af9aeb277
+        with:
+          packages: ${{ inputs.packages }}
+          tag: ${{ inputs.tag }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aur-ready-${{ inputs.tag || 'git' }}
+          path: aur-ready/
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+  publish:
+    needs: prepare
+    if: inputs.publish && github.event_name != 'pull_request'
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: aur-${{ github.repository }}-${{ inputs.tag && 'stable' || 'git' }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - run: pacman -Syu --noconfirm git python openssh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: aur-ready-${{ inputs.tag || 'git' }}
+          path: aur-ready
+      - uses: jmylchreest/gha-aur@441e6f351e2a1500e41bab06b583382af9aeb277
+        with:
+          mode: publish
+          packages: ${{ inputs.packages }}
+          tag: ${{ inputs.tag }}
+          ssh-key: ${{ secrets.aur_key || secrets.AUR_SSH_KEY }}
+          author: ${{ secrets.author || secrets.AUR_USERNAME }}
+          email: ${{ secrets.email || secrets.AUR_EMAIL }}
