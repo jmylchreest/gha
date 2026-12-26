@@ -78,6 +78,32 @@ jobs:
         with:
           packages: ${{ inputs.packages }}
           tag: ${{ inputs.tag }}
+      - name: Match every release download against GitHub's asset digest
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          python -I - "$RUNNER_TEMP/release.json" <<'PYTHON'
+          import json, pathlib, sys
+          assets = {a["browser_download_url"]: a["digest"] for a in json.load(open(sys.argv[1]))["assets"]}
+          for path in pathlib.Path("aur-ready").glob("*/.SRCINFO"):
+              data = {}
+              for line in path.read_text().splitlines():
+                  key, _, value = line.strip().partition(" = ")
+                  data.setdefault(key, []).append(value)
+              for key, sources in data.items():
+                  if key == "source" or key.startswith("source_"):
+                      hashes = data["sha256sums" + key[6:]]
+                      for src, digest in zip(sources, hashes, strict=True):
+                          url = src.split("::")[-1]
+                          if "/releases/download/" in url and assets.get(url) != "sha256:" + digest:
+                              raise SystemExit(f"Release digest mismatch for {url}")
+          PYTHON
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: aur-ready-${{ inputs.tag || 'git' }}
