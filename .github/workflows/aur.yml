@@ -5,12 +5,33 @@ on:
       packages:
         type: string
         required: true
+      recipe:
+        type: string
+        default: 'auto'
+      config:
+        type: string
+        default: ''
+      config-file:
+        type: string
+        default: ''
+      description:
+        type: string
+        default: ''
+      license:
+        type: string
+        default: ''
       tag:
         type: string
         default: ''
       publish:
         type: boolean
         default: false
+      attach-pkgbuilds:
+        type: boolean
+        default: true
+      extra-recipes:
+        type: string
+        default: ''
       check-pkgver:
         type: string
         default: sources
@@ -31,15 +52,14 @@ on:
       email:
         required: false
 
-permissions:
-  contents: read
-
 jobs:
   prepare:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
-      - run: pacman -Syu --noconfirm git python openssh
+      - run: pacman -Syu --noconfirm git python python-yaml openssh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
@@ -76,10 +96,15 @@ jobs:
                 python -c 'import json,sys,os; r=json.load(sys.stdin); sys.exit(int(r["draft"] or r["prerelease"] or r["tag_name"] != os.environ["TAG"]))'
             fi
           fi
-      - uses: jmylchreest/gha-aur@023e7b4c6ef3a9473e904f417b0a53328608f87f
+      - uses: jmylchreest/gha-aur@42fbca0feae50fa1381fa52e6acbbaa1b5684673
         with:
-          packages: ${{ inputs.packages }}
+          packages: ${{ inputs.packages }} ${{ inputs.extra-recipes }}
           tag: ${{ inputs.tag }}
+          recipe: ${{ inputs.recipe }}
+          config: ${{ inputs.config }}
+          config-file: ${{ inputs.config-file }}
+          description: ${{ inputs.description }}
+          license: ${{ inputs.license }}
           check-pkgver: ${{ inputs.check-pkgver }}
       - name: Match every release download against GitHub's asset digest
         if: inputs.tag != ''
@@ -115,6 +140,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
   publish:
+    permissions:
+      contents: read
     needs: prepare
     if: inputs.publish && github.event_name != 'pull_request'
     environment: ${{ inputs.environment }}
@@ -129,7 +156,7 @@ jobs:
         with:
           name: aur-ready-${{ inputs.tag || 'git' }}
           path: aur-ready
-      - uses: jmylchreest/gha-aur@023e7b4c6ef3a9473e904f417b0a53328608f87f
+      - uses: jmylchreest/gha-aur@42fbca0feae50fa1381fa52e6acbbaa1b5684673
         with:
           mode: publish
           packages: ${{ inputs.packages }}
@@ -137,3 +164,25 @@ jobs:
           ssh-key: ${{ secrets.aur_key || secrets.AUR_SSH_KEY }}
           author: ${{ secrets.author || secrets.AUR_USERNAME }}
           email: ${{ secrets.email || secrets.AUR_EMAIL }}
+
+
+  # Inherit the caller's contents permission only here. No checkout or AUR credentials.
+  release-files:
+    needs: prepare
+    if: inputs.publish && inputs.attach-pkgbuilds && inputs.tag != '' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pkgbuild-release-${{ github.repository }}-${{ inputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: aur-ready-${{ inputs.tag }}
+          path: aur-ready
+      - uses: jmylchreest/gha-aur@42fbca0feae50fa1381fa52e6acbbaa1b5684673
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          mode: release
+          packages: ${{ inputs.packages }} ${{ inputs.extra-recipes }}
+          tag: ${{ inputs.tag }}

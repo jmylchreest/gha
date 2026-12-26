@@ -78,3 +78,21 @@ makepkg on a disposable copy after verifying and extracting sources, with
 prepare() skipped. Set check-pkgver to `prepare` for functions that need
 the preparation step, or `off` for a metadata-only check. The standalone
 gha-aur action defaults to `off`. No Git version helper is required.
+
+## Generated recipes and GitHub release files
+
+Declare binary packages in contrib/aur/packages.toml alongside custom recipes.
+The [generator reference](https://github.com/jmylchreest/gha-aur#generate-binary-packages)
+covers recipe, config, config-file, description and license. Keep packages
+explicit in workflow calls. Only that list is published to AUR.
+
+Stable publication attaches each prepared PKGBUILD to the GitHub release by
+default. Give the calling job `permissions: {contents: write}` or disable
+this with `attach-pkgbuilds: false` for immutable releases or existing upload
+steps. Previews and Git-only pushes never upload release files. Use extra-recipes
+to include additional packages in the release without pushing them to AUR.
+The upload job runs separately from preparation and AUR publication. It
+skips identical assets and refuses to overwrite a different file. For packages
+with local sources or install hooks extract the .aur.tar.xz bundle and run
+makepkg in the resulting directory. Otherwise rename the downloaded
+package.PKGBUILD to PKGBUILD.
