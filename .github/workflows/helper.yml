@@ -1,0 +1,19 @@
+name: Git version helper
+on:
+  push:
+    paths: [git-version.sh, test-helper.sh, .github/workflows/helper.yml]
+  pull_request:
+    paths: [git-version.sh, test-helper.sh, .github/workflows/helper.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: /bin/bash test-helper.sh

@@ -28,3 +28,45 @@ When repository policy limits AUR secrets to release tags, a stable release
 job may also include Git recipes. The publisher ignores changes confined
 to the seed pkgver and the metadata derived from it. Recipe changes then
 reach AUR on the next stable release.
+
+## Git version helper
+
+Use Git with full history and tags, plus Bash. Download git-version.sh at a
+reviewed commit, verify the SHA256 and keep it in your checkout or cache.
+The script runs locally without calling GitHub. The default is SemVer.
+An exact v1.2.3 yields 1.2.3. One commit later, the tag format is v1.2.4-dev.1
+and the Arch format is 1.2.4dev1. Use --ref to select an explicit tagged
+build at HEAD, including a prerelease. Otherwise only stable ancestors count.
+
+```sh
+bash git-version.sh --format arch ./checkout
+bash git-version.sh --prefix release/ --format tag
+bash git-version.sh --help
+```
+
+With a verified copy at tools/git-version.sh, a Justfile can use the same
+implementation without installing an action.
+
+```just
+version format="semver":
+    @bash tools/git-version.sh --format "{{format}}"
+```
+
+In a PKGBUILD, add the raw file URL with a full commit SHA to source and
+include its independent SHA256 in sha256sums. Version the local filename
+to avoid reusing a cached copy after a pin update.
+
+```bash
+_helper=FULL_COMMIT_SHA
+source=("project::git+https://github.com/owner/project.git"
+        "git-version-$_helper.sh::https://raw.githubusercontent.com/jmylchreest/gha/$_helper/git-version.sh")
+sha256sums=('SKIP' 'VERIFIED_SHA256')
+
+pkgver() {
+    source "$srcdir/git-version-$_helper.sh" || return 1
+    arch_pkgver "$srcdir/project"
+}
+```
+
+The helper is optional. Custom functions can use any makepkg-compatible
+version scheme. Run bash test-helper.sh to exercise the CLI and sourced API.
