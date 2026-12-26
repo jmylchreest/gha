@@ -8,6 +8,51 @@ A preview uses the proposed checkout. Omit `tag` to test release packages
 against GitHub's latest stable release. Pass a published `vX.Y.Z` tag to
 replay a specific release. A Git-only preview needs no release.
 
+## Testing a package without a release
+
+For a manual preview, pass the tag of an existing stable release and leave
+`publish` false. The workflow tests the caller's current recipes against those
+assets. Moving Git sources still use the ref declared in their PKGBUILD.
+
+| `validate` | Checks |
+|---|---|
+| `metadata` | Default. Prepare recipes and verify release assets. |
+| `build` | Also build each applicable package with its declared dependencies, run check() and report namcap diagnostics. |
+| `full` | Also install in a separate runtime root, check ELF architecture and linked libraries, run configured smoke tests, switch sibling variants and remove packages. |
+
+Validation requires a workflow revision with these inputs. The original v1.0.0
+release predates them. Pin the reviewed revision when adding a caller.
+For a manual dropdown add this under `on.workflow_dispatch.inputs`.
+
+```yaml
+validate:
+  description: Validation depth for non-publishing previews
+  type: choice
+  options: [metadata, build, full]
+  default: metadata
+```
+
+Add these inputs to `jobs.preview.with` in the example below.
+
+```yaml
+validate: ${{ inputs.validate || 'metadata' }}
+architectures: auto
+```
+
+Automatic selection reads .SRCINFO and includes native x86_64 and aarch64
+runners as needed. A space-separated subset limits the run. The runners use
+separate disposable Arch Linux and Arch Linux ARM Docker roots. Plan extra
+time for source builds. The validation job has no repository permissions,
+publishing credentials or checkout. Only the prepared recipes move between
+jobs. If you also request validation in a publishing job, validation must pass
+before either AUR publication or release attachments can start.
+
+To test an upgrade, pass `upgrade-from` as a JSON object mapping package names
+to reviewed AUR commit SHAs. A baseline is optional and must refer to the same
+package. Without one, full validation tests fresh installation and applicable
+variant switches only. See the [action documentation](https://github.com/jmylchreest/gha-aur#native-package-validation)
+for the smoke-test mapping, upgrade example, trust model and limitations.
+
 ## One configuration for publishing and preview
 
 This example belongs in the project's .github/workflows/aur.yml. Call it

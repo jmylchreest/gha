@@ -1,0 +1,16 @@
+name: Exercise validation without publication
+on:
+  pull_request:
+    paths: ['.github/workflows/aur.yml', '.github/workflows/validation-test.yml', 'contrib/aur/test-git/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/aur.yml
+    with:
+      validate: full
+      packages: arch-validation-test-git
+      config: |
+        smoke-tests:
+          arch-validation-test-git: [/usr/bin/arch-validation-test, smoke]
