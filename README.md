@@ -1,5 +1,7 @@
 # Reusable release workflows
 
+Use `@v1` to follow compatible updates or `@v1.0.0` for the first release. For reproducible publishing, pin the reviewed commit SHA.
+
 [gha-aur](https://github.com/jmylchreest/gha-aur) prepares Arch packages in a
 keyless job. Download the resulting artifact to review PKGBUILD and .SRCINFO.
 A preview uses the proposed checkout. Omit `tag` to test release packages
@@ -35,7 +37,7 @@ jobs:
     if: inputs.release-tag != ''
     permissions:
       contents: write
-    uses: jmylchreest/gha/.github/workflows/aur.yml@main
+    uses: jmylchreest/gha/.github/workflows/aur.yml@v1
     with:
       packages: &packages example-bin example-git
       config: &recipes |
@@ -52,7 +54,7 @@ jobs:
       environment: aur
   preview:
     if: ${{ !inputs.release-tag }}
-    uses: jmylchreest/gha/.github/workflows/aur.yml@main
+    uses: jmylchreest/gha/.github/workflows/aur.yml@v1
     with:
       packages: *packages
       config: *recipes
