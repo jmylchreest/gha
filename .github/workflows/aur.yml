@@ -11,6 +11,9 @@ on:
       publish:
         type: boolean
         default: false
+      check-pkgver:
+        type: string
+        default: sources
       environment:
         type: string
         default: ''
@@ -73,10 +76,11 @@ jobs:
                 python -c 'import json,sys,os; r=json.load(sys.stdin); sys.exit(int(r["draft"] or r["prerelease"] or r["tag_name"] != os.environ["TAG"]))'
             fi
           fi
-      - uses: jmylchreest/gha-aur@441e6f351e2a1500e41bab06b583382af9aeb277
+      - uses: jmylchreest/gha-aur@023e7b4c6ef3a9473e904f417b0a53328608f87f
         with:
           packages: ${{ inputs.packages }}
           tag: ${{ inputs.tag }}
+          check-pkgver: ${{ inputs.check-pkgver }}
       - name: Match every release download against GitHub's asset digest
         if: inputs.tag != ''
         shell: bash
@@ -125,7 +129,7 @@ jobs:
         with:
           name: aur-ready-${{ inputs.tag || 'git' }}
           path: aur-ready
-      - uses: jmylchreest/gha-aur@441e6f351e2a1500e41bab06b583382af9aeb277
+      - uses: jmylchreest/gha-aur@023e7b4c6ef3a9473e904f417b0a53328608f87f
         with:
           mode: publish
           packages: ${{ inputs.packages }}

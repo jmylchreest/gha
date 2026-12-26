@@ -70,3 +70,11 @@ pkgver() {
 
 The helper is optional. Custom functions can use any makepkg-compatible
 version scheme. Run bash test-helper.sh to exercise the CLI and sourced API.
+
+## VCS validation
+
+Git recipes are passed through unchanged. By default the workflow runs
+makepkg on a disposable copy after verifying and extracting sources, with
+prepare() skipped. Set check-pkgver to `prepare` for functions that need
+the preparation step, or `off` for a metadata-only check. The standalone
+gha-aur action defaults to `off`. No Git version helper is required.
