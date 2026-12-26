@@ -23,3 +23,8 @@ Pass aur_key and optional author and email as named secrets. A protected
 environment can instead provide AUR_SSH_KEY, AUR_USERNAME and AUR_EMAIL.
 The publisher downloads the prepared artifact without checking out the
 project. Never pass secrets to previews or untrusted callers.
+
+When repository policy limits AUR secrets to release tags, a stable release
+job may also include Git recipes. The publisher ignores changes confined
+to the seed pkgver and the metadata derived from it. Recipe changes then
+reach AUR on the next stable release.

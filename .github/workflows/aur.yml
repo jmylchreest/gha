@@ -68,7 +68,6 @@ jobs:
             else
               [[ $GITHUB_REF == "refs/tags/$TAG" || ( $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == "refs/heads/$DEFAULT_BRANCH" ) ]]
               [[ $(git rev-parse HEAD) == "$(git rev-parse "refs/tags/$TAG^{commit}")" ]]
-              for package in $PACKAGES; do [[ $package != *-git ]]; done
               curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
                 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
                 python -c 'import json,sys,os; r=json.load(sys.stdin); sys.exit(int(r["draft"] or r["prerelease"] or r["tag_name"] != os.environ["TAG"]))'
