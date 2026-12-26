@@ -15,6 +15,12 @@ on:
         type: string
         default: ''
     secrets:
+      AUR_SSH_KEY:
+        required: false
+      AUR_USERNAME:
+        required: false
+      AUR_EMAIL:
+        required: false
       aur_key:
         required: false
       author:
