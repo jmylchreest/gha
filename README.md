@@ -58,8 +58,9 @@ for the smoke-test mapping, upgrade example, trust model and limitations.
 This example belongs in the project's .github/workflows/aur.yml. Call it
 from the release workflow after the assets have been uploaded, passing
 `release-tag` and granting contents write permission. The example uses a
-protected aur environment for the publishing key. Pin both uses to the
-same reviewed commit in production.
+protected `aur` environment for the publishing key. Forward the same
+secret names at each workflow call, including the call from your
+release job. Pin both uses to the same reviewed commit in production.
 
 ```yaml
 name: Arch packages
@@ -69,6 +70,13 @@ on:
       release-tag:
         type: string
         required: true
+    secrets:
+      AUR_SSH_KEY:
+        required: true
+      AUR_USERNAME:
+        required: false
+      AUR_EMAIL:
+        required: false
   pull_request:
   workflow_dispatch:
     inputs:
@@ -97,6 +105,10 @@ jobs:
       tag: ${{ inputs.release-tag }}
       publish: true
       environment: aur
+    secrets:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+      AUR_USERNAME: ${{ secrets.AUR_USERNAME }}
+      AUR_EMAIL: ${{ secrets.AUR_EMAIL }}
   preview:
     if: ${{ !inputs.release-tag }}
     uses: jmylchreest/gha/.github/workflows/aur.yml@v1
@@ -118,8 +130,13 @@ published tag. For Git publication run from the default branch on packaging
 changes, supply only -git package names and omit tag. A manual stable rerun
 from the default branch reads recipes at the specified release tag.
 
-Pass aur_key and optional author and email as named secrets. A protected
-environment can instead provide AUR_SSH_KEY, AUR_USERNAME and AUR_EMAIL.
+For repository secrets, pass `aur_key` and optionally `author` and `email`.
+For environment secrets, use the exact names above. [GitHub requires the
+caller to forward each name](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow)
+even if the value exists only in the publishing environment. An omitted
+name resolves to an empty string. The environment must allow the tag or
+branch that starts the deployment.
+
 The publisher downloads the prepared artifact without checking out the
 project. Never pass secrets to previews or untrusted callers.
 
