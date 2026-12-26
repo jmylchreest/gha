@@ -2,16 +2,68 @@
 
 [gha-aur](https://github.com/jmylchreest/gha-aur) prepares Arch packages in a
 keyless job. Download the resulting artifact to review PKGBUILD and .SRCINFO.
-For a dry run use the proposed recipe checkout and an existing stable tag.
+A preview uses the proposed checkout. Omit `tag` to test release packages
+against GitHub's latest stable release. Pass a published `vX.Y.Z` tag to
+replay a specific release. A Git-only preview needs no release.
+
+## One configuration for publishing and preview
+
+This example belongs in the project's .github/workflows/aur.yml. Call it
+from the release workflow after the assets have been uploaded, passing
+`release-tag` and granting contents write permission. The example uses a
+protected aur environment for the publishing key. Pin both uses to the
+same reviewed commit in production.
 
 ```yaml
+name: Arch packages
+on:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        required: true
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Optional stable release to preview
+        type: string
+permissions:
+  contents: read
 jobs:
-  preview:
+  stable:
+    if: inputs.release-tag != ''
+    permissions:
+      contents: write
     uses: jmylchreest/gha/.github/workflows/aur.yml@main
     with:
-      packages: example example-bin example-git
-      tag: v1.2.3
+      packages: &packages example-bin example-git
+      config: &recipes |
+        defaults:
+          description: Command line client for Example
+          license: MIT
+        packages:
+          example-bin: {}
+          example-git:
+            build-system: cargo
+            seed: "1.2.3"
+      tag: ${{ inputs.release-tag }}
+      publish: true
+      environment: aur
+  preview:
+    if: ${{ !inputs.release-tag }}
+    uses: jmylchreest/gha/.github/workflows/aur.yml@main
+    with:
+      packages: *packages
+      config: *recipes
+      tag: ${{ inputs.tag }}
 ```
+
+The YAML anchors share the package list and inline configuration within
+one workflow. The preview keeps read-only permissions, verifies release
+digests and uploads `aur-ready-<tag>` for inspection. Automatic selection
+applies only to previews. The latest release must have a supported tag
+and the expected assets. If it does not, choose a compatible tag manually.
 
 Pin the workflow SHA in production. For stable publication, run after release
 success, supply only stable package names, set publish to true and use the
@@ -73,7 +125,7 @@ version scheme. Run bash test-helper.sh to exercise the CLI and sourced API.
 
 ## VCS validation
 
-Git recipes are passed through unchanged. By default the workflow runs
+Handwritten Git recipes are passed through unchanged. By default the workflow runs
 makepkg on a disposable copy after verifying and extracting sources, with
 prepare() skipped. Set check-pkgver to `prepare` for functions that need
 the preparation step, or `off` for a metadata-only check. The standalone
