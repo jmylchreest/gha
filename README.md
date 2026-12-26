@@ -138,6 +138,12 @@ The [generator reference](https://github.com/jmylchreest/gha-aur#generate-binary
 covers recipe, config, config-file, description and license. Keep packages
 explicit in workflow calls. Only that list is published to AUR.
 
+Generated variants provide the versioned base package and conflict with it.
+A configured -bin and -git pair also conflict with each other. See the
+[defaults and overrides](https://github.com/jmylchreest/gha-aur#package-relationships)
+before upgrading. The generator detects flat and archive-named directories
+from their contents. Set root explicitly to resolve ambiguous layouts.
+
 Stable publication attaches each prepared PKGBUILD to the GitHub release by
 default. Give the calling job `permissions: {contents: write}` or disable
 this with `attach-pkgbuilds: false` for immutable releases or existing upload
